@@ -17,9 +17,9 @@ REST API & AI backend for **FitLog** — a minimal workout-sharing social platfo
 - `src/config/`: Async DB init, Swagger config, environment loading.
 - `src/models/`:
   - `User.ts`, `Comment.ts`, `Like.ts` (unique compound index `[postId, userId]`).
-  - `Exercise.ts`: `name` (unique), `muscleGroup`, `equipment[]`, `imageUrl?` (local disk path), `isCustom?`, `createdBy?`.
+  - `Exercise.ts`: `name` (unique), `muscleGroup`, `equipment[]`, `imagePath?` (local disk path), `isCustom?`, `createdBy?`.
   - `Workout.ts`: `title`, `authorId`, `equipment[]`, `difficulty`, `daysPerWeek`, `exercises: [{ exerciseId, sets, reps }]`, `embedding: number[]`, `embeddingModel`.
-  - `Post.ts`: `title`, `content`, `imageUrl?`, `authorId`, `workoutId?` (optional ref to `Workout`), `likesCount`, `commentsCount`.
+  - `Post.ts`: `title`, `content`, `imagePath?`, `authorId`, `workoutId?` (optional ref to `Workout`), `likesCount`, `commentsCount`.
 - `src/controllers/`: Thin HTTP handlers only (parse request, call service, return response).
 - `src/routes/`: Express routers with Swagger JSDoc annotations (`/api/auth`, `/api/posts`, `/api/workouts`, `/api/exercises`, `/api/comments`, `/api/ai`).
 - `src/middlewares/`: JWT auth (`req.user`), Multer disk upload (`uploads/` and `uploads/exercises/`).
