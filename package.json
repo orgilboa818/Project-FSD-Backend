@@ -6,7 +6,9 @@
     "dev": "nodemon src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "jest"
+    "test": "jest",
+    "seed:exercises": "ts-node src/scripts/seedExercises.ts",
+    "seed:workouts": "ts-node src/scripts/seedWorkouts.ts"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",

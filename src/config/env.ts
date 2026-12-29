@@ -28,4 +28,11 @@ export const config = {
   ),
   jwtAccessExpiry: process.env.JWT_ACCESS_EXPIRY || process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   jwtRefreshExpiry: process.env.JWT_REFRESH_EXPIRY || process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  ai: {
+    provider: process.env.LLM_PROVIDER || 'ollama',
+    ollamaBaseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+    embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+    embeddingDimensions: Number(process.env.EMBEDDING_DIMENSIONS || 768),
+    timeoutMs: Number(process.env.OLLAMA_TIMEOUT_MS || 30000),
+  },
 };
