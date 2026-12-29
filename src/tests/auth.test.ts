@@ -1,8 +1,7 @@
 import request from 'supertest';
 import app from '../app';
 import { HttpStatusCode } from '../types/http-status.code';
-import bcrypt from 'bcrypt';
-import {beforeAll, afterAll, beforeEach, describe, it, expect, jest} from '@jest/globals';
+import { beforeAll, afterAll, beforeEach, describe, it, expect, jest } from '@jest/globals';
 
 let mockUsers: any[] = [];
 
@@ -11,16 +10,14 @@ jest.mock('../models/user.model', () => {
     id: string;
     _id: string;
     username: string;
-    email: string;
-    password?: string;
+    passwordHash: string;
     avatarUrl?: string;
 
     constructor(data: any) {
       this.id = data._id || 'mock-id-' + Math.random();
       this._id = this.id;
       this.username = data.username;
-      this.email = data.email;
-      this.password = data.password;
+      this.passwordHash = data.passwordHash;
       this.avatarUrl = data.avatarUrl;
     }
 
@@ -30,24 +27,21 @@ jest.mock('../models/user.model', () => {
     }
 
     static findOne(query: any) {
-      const user = mockUsers.find(u => {
-        if (query.email && u.email === query.email) return true;
-        if (query.username && u.username === query.username) return true;
-        if (query.$or) {
-          return query.$or.some((c: any) => (c.email && u.email === c.email) || (c.username && u.username === c.username));
-        }
-        return false;
-      }) || null;
+      const user =
+        mockUsers.find((u) => {
+          if (query.username && u.username === query.username) return true;
+          return false;
+        }) || null;
       return { select: async () => user, exec: async () => user, then: (resolve: any) => resolve(user) };
     }
 
     static findById(id: string) {
-      const user = mockUsers.find(u => u.id === id || u._id === id) || null;
+      const user = mockUsers.find((u) => u.id === id || u._id === id) || null;
       return { select: async () => user, exec: async () => user, then: (resolve: any) => resolve(user) };
     }
 
     static findByIdAndUpdate(id: string, updates: any) {
-      const user = mockUsers.find(u => u.id === id || u._id === id);
+      const user = mockUsers.find((u) => u.id === id || u._id === id);
       if (user) Object.assign(user, updates);
       return { select: async () => user, exec: async () => user, then: (resolve: any) => resolve(user) };
     }
@@ -61,72 +55,123 @@ jest.mock('../models/user.model', () => {
 });
 
 let server: any;
-beforeAll(() => { server = app.listen(0); });
-afterAll(() => { if (server) server.close(); });
-beforeEach(() => { mockUsers = []; });
+beforeAll(() => {
+  server = app.listen(0);
+});
+afterAll(() => {
+  if (server) server.close();
+});
+beforeEach(() => {
+  mockUsers = [];
+});
 
 describe('Auth & User API Tests', () => {
   it('should register a new user', async () => {
     const res = await request(server)
       .post('/api/auth/register')
-      .send({ username: 'johndoe', email: 'john@example.com', password: '123456' })
+      .send({ username: 'johndoe', password: 'password123' })
       .expect(HttpStatusCode.CREATED);
     expect(res.body.user.username).toBe('johndoe');
-    expect(res.body.accessToken).toBeDefined();
+    expect(res.body.tokens.accessToken).toBeDefined();
+    expect(res.body.tokens.refreshToken).toBeDefined();
   });
 
   it('should prevent duplicate registration', async () => {
-    const hashed = await bcrypt.hash('123456', 4);
-    mockUsers.push({ id: '1', _id: '1', username: 'johndoe', email: 'john@example.com', password: hashed });
+    await request(server)
+      .post('/api/auth/register')
+      .send({ username: 'johndoe', password: 'password123' })
+      .expect(HttpStatusCode.CREATED);
 
     await request(server)
       .post('/api/auth/register')
-      .send({ username: 'johndoe2', email: 'john@example.com', password: '123456' })
-      .expect(HttpStatusCode.BAD_REQUEST);
+      .send({ username: 'johndoe', password: 'password123' })
+      .expect(HttpStatusCode.CONFLICT);
   });
 
   it('should login successfully', async () => {
-    const hashed = await bcrypt.hash('secret', 4);
-    mockUsers.push({ id: '2', _id: '2', username: 'janedoe', email: 'jane@example.com', password: hashed });
+    await request(server)
+      .post('/api/auth/register')
+      .send({ username: 'janedoe', password: 'secretpassword' })
+      .expect(HttpStatusCode.CREATED);
 
     const res = await request(server)
       .post('/api/auth/login')
-      .send({ emailOrUsername: 'jane@example.com', password: 'secret' })
+      .send({ username: 'janedoe', password: 'secretpassword' })
+      .expect(HttpStatusCode.OK);
+    expect(res.body.tokens.accessToken).toBeDefined();
+    expect(res.body.tokens.refreshToken).toBeDefined();
+  });
+
+  it('should refresh access token', async () => {
+    const regRes = await request(server)
+      .post('/api/auth/register')
+      .send({ username: 'refreshuser', password: 'password123' })
+      .expect(HttpStatusCode.CREATED);
+
+    const res = await request(server)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: regRes.body.tokens.refreshToken })
       .expect(HttpStatusCode.OK);
     expect(res.body.accessToken).toBeDefined();
   });
 
   it('should get current user profile when authenticated', async () => {
-    const hashed = await bcrypt.hash('secret', 4);
-    const user = { id: 'u1', _id: 'u1', username: 'profileuser', email: 'profile@example.com', password: hashed };
-    mockUsers.push(user);
+    const regRes = await request(server)
+      .post('/api/auth/register')
+      .send({ username: 'janedoe', password: 'secretpassword' })
+      .expect(HttpStatusCode.CREATED);
 
-    const jwt = require('jsonwebtoken');
-    const token = jwt.sign({ userId: user.id, username: user.username }, process.env.JWT_ACCESS_TOKEN_SECRET || 'access_secret_key');
+    const token = regRes.body.tokens.accessToken;
 
-    const res = await request(server)
+    const meRes = await request(server)
       .get('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
       .expect(HttpStatusCode.OK);
-    expect(res.body.username).toBe('profileuser');
+    expect(meRes.body.username).toBe('janedoe');
   });
 
   it('should update user profile', async () => {
-    const hashed = await bcrypt.hash('secret', 4);
-    const user = { id: 'u2', _id: 'u2', username: 'oldname', email: 'update@example.com', password: hashed };
-    mockUsers.push(user);
+    const regRes = await request(server)
+      .post('/api/auth/register')
+      .send({ username: 'janedoe', password: 'secretpassword' })
+      .expect(HttpStatusCode.CREATED);
 
-    const jwt = require('jsonwebtoken');
-    const token = jwt.sign({ userId: user.id, username: user.username }, process.env.JWT_ACCESS_TOKEN_SECRET || 'access_secret_key');
+    const token = regRes.body.tokens.accessToken;
 
-    const res = await request(server)
+    const updateRes = await request(server)
       .put('/api/users/me')
       .set('Authorization', `Bearer ${token}`)
-      .send({ username: 'newname' })
+      .send({ username: 'jane_updated' })
       .expect(HttpStatusCode.OK);
-    expect(res.body.username).toBe('newname');
+    expect(updateRes.body.username).toBe('jane_updated');
+  });
+
+  describe('POST /api/auth/logout', () => {
+    it('should log out and revoke the refresh token', async () => {
+      const regRes = await request(server)
+        .post('/api/auth/register')
+        .send({ username: 'logoutuser', password: 'secretpassword' })
+        .expect(HttpStatusCode.CREATED);
+
+      const { refreshToken } = regRes.body.tokens;
+
+      const logoutRes = await request(server)
+        .post('/api/auth/logout')
+        .send({ refreshToken })
+        .expect(HttpStatusCode.OK);
+      expect(logoutRes.body.message).toBe('Logged out successfully');
+
+      await request(server)
+        .post('/api/auth/refresh')
+        .send({ refreshToken })
+        .expect(HttpStatusCode.UNAUTHORIZED);
+    });
+
+    it('should return 400 when refreshToken is missing', async () => {
+      await request(server)
+        .post('/api/auth/logout')
+        .send({})
+        .expect(HttpStatusCode.BAD_REQUEST);
+    });
   });
 });
-
-
-

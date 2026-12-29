@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { register, login, google, refresh, logout } from '../controllers/auth.controller';
+import { AuthController } from '../controllers/auth.controller';
+import { validateRegister, validateLogin, validateRefresh } from '../validators/auth.validator';
 
 const router = Router();
 
-router.post('/register', register);
-router.post('/login', login);
-router.post('/google', google);
-router.post('/refresh', refresh);
-router.post('/logout', logout);
+router.post('/register', validateRegister, AuthController.register);
+router.post('/login', validateLogin, AuthController.login);
+router.post('/refresh', validateRefresh, AuthController.refresh);
+router.post('/logout', validateRefresh, AuthController.logout);
 
 export default router;
